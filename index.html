@@ -2,65 +2,48 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Бодрствование: все программы</title>
-<link rel="stylesheet" href="fonts/fonts.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B6E8A">
+<title>Прогулки по Батуми</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0B7A62">
+<link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<script src="pwa.js" defer></script>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" crossorigin="anonymous">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<nav id="tabs" role="tablist" aria-label="Маршруты"></nav>
 <main>
-  <header>
-    <p class="eyebrow">Движение в течение дня</p>
-    <h1>Все программы</h1>
-    <p class="lead">Программы из календаря и план зала. У упражнений есть число повторов и подсказки по технике, у большинства разминок и зарядки схемы. После первого открытия сайт работает без интернета.</p>
-  </header>
-
-  <div class="menu">
-    <a href="01-zaryadka-15-min.html">
-      <span class="meta">15 минут · утро</span>
-      <h2>Зарядка на 15 минут</h2>
-      <p>Суставы, спина, растяжка, живот, заминка. Каждый день после подъёма, в выходные можно сделать второй круг.</p>
-    </a>
-    <a href="02-razminka-sheya-plechi-grud.html">
-      <span class="meta">5 минут · 11:00 в будни</span>
-      <h2>Разминка: шея, плечи, грудь</h2>
-      <p>Круги плечами, наклоны головы, раскрытие груди, повороты корпуса.</p>
-    </a>
-    <a href="03-dvizhenie-nogi-poyasnitsa.html">
-      <span class="meta">10 минут · 13:00 в будни</span>
-      <h2>Движение: ноги и поясница</h2>
-      <p>Прогулка, выпад, приседания, наклон, подъёмы на носки.</p>
-    </a>
-    <a href="04-razminka-zapyastya-spina-press.html">
-      <span class="meta">5 минут · 15:30 в будни</span>
-      <h2>Разминка: запястья, спина, пресс</h2>
-      <p>Кисти, скрутка сидя, планка, потягивание вверх.</p>
-    </a>
-    <a href="05-zal-pervoe-poseshchenie.html">
-      <span class="meta">около часа · Ср, Пт, Вс</span>
-      <h2>Зал: первое посещение</h2>
-      <p>Разогрев, четыре тренажёра и планка, растяжка. Лёгкая программа на всё тело.</p>
-    </a>
-    <a href="06-plan-zala-grud-plechi-spina-ruki.html">
-      <span class="meta">3 тренировки · Ср, Пт, Вс</span>
-      <h2>План зала: верх тела</h2>
-      <p>Тренировки А, Б, В на набор массы: грудь, плечи, спина, руки. Ноги и пресс как поддержка.</p>
-    </a>
-    <a href="07-chtenie-rost-do-tech-lead.html">
-      <span class="meta">20 минут · 21:00 в будни</span>
-      <h2>Чтение: рост до tech lead</h2>
-      <p>Бесплатные книги по порядку, с кнопкой озвучки текста.</p>
-    </a>
-    <a href="knigi/index.html">
-      <span class="meta">3 книги · оригинал</span>
-      <h2>Книги: читать и слушать</h2>
-      <p>Тексты глав на английском, озвучка с подсветкой предложения и чтение с любого места.</p>
-    </a>
+  <div id="map"></div>
+  <div id="status" role="status" hidden></div>
+  <div class="fabs">
+    <button id="btn-me" type="button">◎ Где я</button>
+    <button id="btn-all" type="button">Весь маршрут</button>
   </div>
 </main>
+<section id="panel">
+  <div class="next">
+    <div class="label" id="step"></div>
+    <h1 id="name"></h1>
+    <p id="note"></p>
+    <p id="dist"></p>
+  </div>
+  <div class="actions">
+    <button id="btn-prev" type="button" aria-label="Предыдущая точка">←</button>
+    <button id="btn-done" type="button" class="primary">Мы здесь, дальше →</button>
+  </div>
+  <div class="links">
+    <a id="google" target="_blank" rel="noopener">Дорога в Google Картах</a>
+    <a id="yandex" target="_blank" rel="noopener">В Яндекс Картах</a>
+  </div>
+  <details>
+    <summary>Все точки маршрута</summary>
+    <p class="about" id="about"></p>
+    <ol id="list"></ol>
+  </details>
+</section>
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" crossorigin="anonymous"></script>
+<script src="routes.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
