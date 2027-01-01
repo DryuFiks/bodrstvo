@@ -9,7 +9,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" crossorigin="anonymous">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <nav id="tabs" role="tablist" aria-label="Маршруты"></nav>
@@ -27,6 +27,8 @@
     <h1 id="name"></h1>
     <p id="note"></p>
     <p id="dist"></p>
+    <button id="more" type="button" class="more">Что это за место <span aria-hidden="true">›</span></button>
+    <p id="info" class="info" hidden></p>
   </div>
   <div class="actions">
     <button id="btn-prev" type="button" aria-label="Предыдущая точка">←</button>
@@ -36,14 +38,20 @@
     <a id="google" target="_blank" rel="noopener">Дорога в Google Картах</a>
     <a id="yandex" target="_blank" rel="noopener">В Яндекс Картах</a>
   </div>
-  <details>
-    <summary>Все точки маршрута</summary>
+  <div class="tools" id="tools">
+    <button id="btn-list" type="button">Список мест</button>
+    <button id="btn-order" type="button">⇅ Изменить порядок</button>
+  </div>
+  <div id="listbox" hidden>
     <p class="about" id="about"></p>
     <ol id="list"></ol>
-  </details>
+    <button id="btn-reset" type="button" hidden>Вернуть исходный порядок</button>
+  </div>
+  <button id="install" type="button" hidden>Установить на телефон</button>
+  <p id="ios-hint" class="about" hidden>Чтобы открывать как приложение: «Поделиться», затем «На экран „Домой“».</p>
 </section>
 <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" crossorigin="anonymous"></script>
-<script src="routes.js"></script>
-<script src="app.js"></script>
+<script src="routes.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

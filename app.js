@@ -4,17 +4,36 @@ var COLOR = "#0B6E8A";
 var saved = {};
 try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) {}
 var current = ROUTES[saved.route] ? saved.route : 0;
-var nextByRoute = saved.next || {};
+var states = saved.states || {};
+var listOpen = false, editing = false, opened = {};
 
 var map = null, mapReady = false, markers = [], meMarker = null, me = null, centerOnFix = false;
 
 function $(id) { return document.getElementById(id); }
 function route() { return ROUTES[current]; }
-// Индекс следующей точки; равен числу точек, когда маршрут пройден.
-function next() { return Math.min(nextByRoute[current] || 0, route().points.length); }
+// Для каждого маршрута храним порядок мест, посещённые и выбранное следующим.
+function state() {
+  var s = states[current] || (states[current] = {});
+  var all = route().points.map(function (p) { return p.name; });
+  var order = (s.order || []).filter(function (n) { return all.indexOf(n) !== -1; });
+  s.order = order.concat(all.filter(function (n) { return order.indexOf(n) === -1; }));
+  s.done = s.done || [];
+  return s;
+}
+function points() {
+  return state().order.map(function (name) {
+    return route().points.filter(function (p) { return p.name === name; })[0];
+  });
+}
+function isDone(p) { return state().done.indexOf(p.name) !== -1; }
+// Следующее место: выбранное вручную, иначе первое непосещённое по порядку.
+function nextPoint() {
+  var left = points().filter(function (p) { return !isDone(p); });
+  return left.filter(function (p) { return p.name === state().pick; })[0] || left[0];
+}
 
 function save() {
-  try { localStorage.setItem(STORE, JSON.stringify({ route: current, next: nextByRoute })); } catch (e) {}
+  try { localStorage.setItem(STORE, JSON.stringify({ route: current, states: states })); } catch (e) {}
 }
 function lngLat(p) { return [p.at[1], p.at[0]]; }
 
@@ -49,13 +68,13 @@ function renderTabs() {
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", i === current);
     b.textContent = r.tab;
-    b.onclick = function () { current = i; save(); render(); fitRoute(); };
+    b.onclick = function () { current = i; editing = false; opened = {}; save(); render(); fitRoute(); };
     $("tabs").appendChild(b);
   });
 }
 
 function renderDistance() {
-  var p = route().points[next()];
+  var p = nextPoint();
   if (!p) { $("dist").textContent = ""; return; }
   if (!me) { $("dist").textContent = "Расстояние появится, когда определится ваше место."; return; }
   var m = meters(me, p.at);
@@ -63,12 +82,16 @@ function renderDistance() {
 }
 
 function renderPanel() {
-  var pts = route().points, n = next(), p = pts[n];
-  $("step").textContent = p ? "Идём дальше: " + (n + 1) + " из " + pts.length + (p.optional ? " (по желанию)" : "") : route().title;
+  var pts = points(), p = nextPoint();
+  $("step").textContent = p ? "Идём дальше: " + (pts.indexOf(p) + 1) + " из " + pts.length + (p.optional ? " (по желанию)" : "") : route().title;
   $("name").textContent = p ? p.name : "Маршрут пройден";
-  $("note").textContent = p ? p.note : "Выберите другую вкладку или любую точку из списка.";
+  $("note").textContent = p ? p.note : "Выберите другую вкладку или любое место из списка.";
+  $("more").hidden = !p;
+  $("info").hidden = !p || !opened.card;
+  $("info").textContent = p ? p.info : "";
+  $("more").setAttribute("aria-expanded", !!opened.card);
   $("about").textContent = route().title + ". " + route().about;
-  $("btn-prev").disabled = n === 0;
+  $("btn-prev").disabled = state().done.length === 0;
   $("btn-done").disabled = !p;
   $("google").hidden = $("yandex").hidden = !p;
   if (p) {
@@ -76,26 +99,96 @@ function renderPanel() {
     $("google").href = "https://www.google.com/maps/dir/?api=1&destination=" + ll + "&travelmode=" + (walk ? "walking" : "driving");
     $("yandex").href = "https://yandex.com/maps/?rtext=~" + ll + "&rtt=" + (walk ? "pd" : "auto");
   }
-  $("list").innerHTML = "";
-  pts.forEach(function (pt, i) {
-    var li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button";
-    b.className = i < n ? "done" : i === n ? "now" : "";
-    b.textContent = pt.name + (pt.optional ? " (по желанию)" : "");
-    b.onclick = function () { choose(i); };
-    li.appendChild(b);
-    $("list").appendChild(li);
-  });
+  renderList();
   renderDistance();
 }
 
-function choose(i) {
-  nextByRoute[current] = i;
-  save();
-  render();
-  var p = route().points[i];
+function button(cls, text, label, onclick) {
+  var b = document.createElement("button");
+  b.type = "button";
+  b.className = cls;
+  b.textContent = text;
+  if (label) b.setAttribute("aria-label", label);
+  b.onclick = onclick;
+  return b;
+}
+
+function renderList() {
+  document.body.classList.toggle("list-open", listOpen);
+  $("listbox").hidden = !listOpen;
+  $("btn-list").textContent = listOpen ? "Скрыть список" : "Список мест";
+  $("btn-list").setAttribute("aria-expanded", listOpen);
+  $("btn-order").textContent = editing ? "✓ Готово" : "⇅ Изменить порядок";
+  $("btn-reset").hidden = !editing;
+  $("list").innerHTML = "";
+  var pts = points(), next = nextPoint();
+  pts.forEach(function (p, i) {
+    var li = document.createElement("li"), row = document.createElement("div");
+    li.className = isDone(p) ? "done" : p === next ? "now" : "";
+    row.className = "row";
+    var title = button("title", (i + 1) + ". " + p.name + (p.optional ? " (по желанию)" : ""), "", function () { choose(p.name); });
+    row.appendChild(title);
+    if (editing) {
+      var up = button("icon", "▲", "Поднять: " + p.name, function () { move(i, -1); });
+      var down = button("icon", "▼", "Опустить: " + p.name, function () { move(i, 1); });
+      up.disabled = i === 0;
+      down.disabled = i === pts.length - 1;
+      row.appendChild(up);
+      row.appendChild(down);
+      li.appendChild(row);
+    } else {
+      var arrow = button("icon arrow", "›", "Описание: " + p.name, function () { opened[p.name] = !opened[p.name]; renderList(); });
+      arrow.setAttribute("aria-expanded", !!opened[p.name]);
+      row.appendChild(arrow);
+      li.appendChild(row);
+      if (opened[p.name]) {
+        var text = document.createElement("p");
+        text.className = "info";
+        text.textContent = p.info;
+        li.appendChild(text);
+      }
+    }
+    $("list").appendChild(li);
+  });
+}
+
+function show(p) {
   if (p && mapReady) map.easeTo({ center: lngLat(p), zoom: Math.max(map.getZoom(), 14) });
 }
+// Выбрать место следующим; если оно уже было посещено, снова делаем его непосещённым.
+function choose(name) {
+  var s = state();
+  s.done = s.done.filter(function (n) { return n !== name; });
+  s.pick = name;
+  opened.card = false;
+  save();
+  render();
+  show(nextPoint());
+}
+function arrived() {
+  var p = nextPoint();
+  if (!p) return;
+  state().done.push(p.name);
+  var after = points().slice(points().indexOf(p) + 1).filter(function (q) { return !isDone(q); })[0];
+  state().pick = after ? after.name : null;
+  opened.card = false;
+  save();
+  render();
+  show(nextPoint());
+}
+function back() {
+  var name = state().done.pop();
+  if (name) choose(name);
+}
+function move(i, delta) {
+  var order = state().order, name = order[i];
+  order[i] = order[i + delta];
+  order[i + delta] = name;
+  state().pick = null;
+  save();
+  render();
+}
+function scrollToList() { $("panel").scrollTop = $("tools").offsetTop - 8; }
 
 /* ---------- карта ---------- */
 function line(coords) {
@@ -103,21 +196,21 @@ function line(coords) {
 }
 function renderLines() {
   if (!mapReady) return;
-  var pts = route().points, p = pts[next()];
+  var pts = points(), p = nextPoint();
   map.getSource("route").setData(line(pts.map(lngLat)));
   map.getSource("leg").setData(line(me && p ? [[me[1], me[0]], lngLat(p)] : []));
 }
 function renderMarkers() {
   if (!map) return;
   markers.forEach(function (m) { m.remove(); });
-  var n = next();
-  markers = route().points.map(function (p, i) {
+  var next = nextPoint();
+  markers = points().map(function (p, i) {
     var el = document.createElement("button");
     el.type = "button";
-    el.className = "pin" + (i < n ? " done" : i === n ? " now" : "");
+    el.className = "pin" + (isDone(p) ? " done" : p === next ? " now" : "");
     el.textContent = i + 1;
     el.setAttribute("aria-label", p.name);
-    el.onclick = function () { choose(i); };
+    el.onclick = function () { choose(p.name); };
     return new maplibregl.Marker({ element: el }).setLngLat(lngLat(p)).addTo(map);
   });
 }
@@ -211,8 +304,42 @@ $("btn-me").onclick = function () {
   startWatch();
 };
 $("btn-all").onclick = fitRoute;
-$("btn-done").onclick = function () { choose(next() + 1); };
-$("btn-prev").onclick = function () { choose(Math.max(next() - 1, 0)); };
+$("btn-done").onclick = arrived;
+$("btn-prev").onclick = back;
+$("more").onclick = function () { opened.card = !opened.card; renderPanel(); };
+$("btn-list").onclick = function () {
+  listOpen = !listOpen;
+  if (!listOpen) editing = false;
+  renderList();
+  if (listOpen) scrollToList(); else $("panel").scrollTop = 0;
+};
+$("btn-order").onclick = function () {
+  editing = !editing;
+  listOpen = true;
+  renderList();
+  scrollToList();
+};
+$("btn-reset").onclick = function () {
+  state().order = [];
+  state().pick = null;
+  save();
+  render();
+};
+
+// Установка на главный экран: на Android кнопкой, на iPhone — подсказкой.
+var installPrompt = null;
+var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+window.addEventListener("beforeinstallprompt", function (e) {
+  e.preventDefault();
+  installPrompt = e;
+  $("install").hidden = false;
+});
+$("install").onclick = function () {
+  if (installPrompt) installPrompt.prompt();
+  installPrompt = null;
+  $("install").hidden = true;
+};
+if (!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) $("ios-hint").hidden = false;
 
 initMap();
 render();
